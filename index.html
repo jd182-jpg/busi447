@@ -99,13 +99,17 @@ tr.tot td{font-weight:700;background:var(--code)}
 .flash{min-height:190px;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
 .kbd{font-size:12px;color:var(--muted)}
 .sheet h3{margin-top:14px}
+.key{background:var(--warn-bg);border-radius:5px;padding:1px 6px;font-weight:700;white-space:nowrap}
+.trap{border-left:3px solid var(--bad);padding:4px 10px;margin:10px 0;font-size:14.5px}
+details .body table{font-size:13px}
+header .hb{display:flex;gap:6px}
 @media print{header,nav,.noprint{display:none!important} body{background:#fff;color:#000} .card{border:0;padding:0}}
 </style>
 </head>
 <body>
 <header>
-  <h1>BUSI 447 Prep<small>Crane · Midterm Mon Oct 5 · 68 pts</small></h1>
-  <button id="theme" aria-label="toggle theme">Theme</button>
+  <h1>BUSI 447 Prep<small id="sub">Crane · Final · 120 pts</small></h1>
+  <div class="hb"><button id="mode" aria-label="switch exam">Midterm</button><button id="theme" aria-label="toggle theme">Theme</button></div>
 </header>
 <main id="app"></main>
 <nav id="nav"></nav>
@@ -531,8 +535,12 @@ function solveB(s){
 }
 
 /* ============ app state ============ */
-const TABS = [["learn","Learn","📖"],["tf","T / F","✅"],["opt","Options","🧩"],["cards","Cards","🃏"],["lab","Q2 Lab","🧮"],["sheet","Sheet","📋"]];
-const S = { tab: 'tf',
+const TABS_FIN = [["fexam","Exam","🎯"],["fdrill","Drills","🧮"],["fcards","Shorts","🃏"],["fsheet","Sheet","📋"]];
+const TABS_MID = [["learn","Learn","📖"],["tf","T / F","✅"],["opt","Options","🧩"],["cards","Cards","🃏"],["lab","Q2 Lab","🧮"],["sheet","Sheet","📋"]];
+const tabsNow = () => S.mode==='final'?TABS_FIN:TABS_MID;
+const S = { tab: 'fexam', mode: 'final',
+  fd: { kind:'ma', p:null, checked:false, res:null, streak:0 },
+  fcards: { queue:null, i:0, flip:false, got:0 },
   tf: { mode:null, queue:[], i:0, ans:null, right:0, wrong:[], total:0 },
   opt: { queue:null, i:0, ans:null, right:0, wrong:0, done:false },
   cards: { queue:null, i:0, flip:false, got:0 },
@@ -540,7 +548,7 @@ const S = { tab: 'tf',
 };
 function nav(t){ S.tab=t; render(); window.scrollTo(0,0); try{ const s=store.get(); s.tab=t; store.set(s);}catch(e){} }
 function renderNav(){
-  $('#nav').innerHTML = TABS.map(t=>`<button class="${S.tab===t[0]?'on':''}" data-nav="${t[0]}"><span class="ic">${t[2]}</span>${t[1]}</button>`).join('');
+  $('#nav').innerHTML = tabsNow().map(t=>`<button class="${S.tab===t[0]?'on':''}" data-nav="${t[0]}"><span class="ic">${t[2]}</span>${t[1]}</button>`).join('');
 }
 
 /* ============ T/F ============ */
@@ -618,12 +626,13 @@ function renderOpt(){
 }
 
 /* ============ Cards ============ */
+const deck = () => S.tab==='fcards'?{c:S.fcards,cards:FCARDS,title:'Short answers'}:{c:S.cards,cards:CARDS,title:'Concept cards'};
 function renderCards(){
-  const c=S.cards;
+  const {c,cards:CARDS,title}=deck();
   if(!c.queue){ c.queue=shuffle(CARDS.map((x,i)=>i)); c.i=0; c.flip=false; c.got=0; }
-  if(c.i>=c.queue.length) return `<h2>Concept cards</h2><div class="card"><div style="font-size:30px;font-weight:800">Deck done</div><div class="muted">You cleared all ${CARDS.length} cards.</div></div><button class="btn primary block" data-cardsreset="1">Reshuffle</button>`;
+  if(c.i>=c.queue.length) return `<h2>${title}</h2><div class="card"><div style="font-size:30px;font-weight:800">Deck done</div><div class="muted">You cleared all ${CARDS.length} cards.</div></div><button class="btn primary block" data-cardsreset="1">Reshuffle</button>`;
   const card=CARDS[c.queue[c.i]];
-  return `<h2>Concept cards</h2>
+  return `<h2>${title}</h2>
   <div class="kbd">${c.queue.length-c.i} left · say your answer out loud, then flip</div>
   <div class="bar"><i style="width:${100*c.got/CARDS.length}%"></i></div>
   <div class="card flash" data-flip="1">${c.flip?`<div class="muted" style="font-size:12px;margin-bottom:6px">ANSWER</div><div>${esc(card[1])}</div>`:`<div class="muted" style="font-size:12px;margin-bottom:6px">QUESTION (tap to flip)</div><div class="q" style="margin:0">${esc(card[0])}</div>`}</div>
@@ -810,6 +819,221 @@ function labCheck(part){
   box.innerHTML=`<b class="h">${right} of ${n} correct</b>${right===n?'Nice. Now say the comparison out loud in one sentence.':'Red fields are off. Tap Show full solution to see the labeled build.'}`;
 }
 
+/* ============ FINAL MODE ============ */
+const PF = [["1A. Cost of capital, WACC and APV", "10 pts", "Comp Co: \u03b2<sub>E<\/sub> = 1.50, D = E = 200. r<sub>f<\/sub> 4%, MRP 8%, \u03b2<sub>D<\/sub> = 0, t = 25%.", "<p><b>(i)<\/b> Unlever with the class formula (\u03b2<sub>D<\/sub> = 0): \u03b2<sub>A<\/sub> = \u03b2<sub>E<\/sub> / [1 + (1\u2212t)D/E] = 1.50 / (1 + 0.75\u00d71) = <span class=\"key\">0.857<\/span>. All-equity rate r<sub>A<\/sub> = 4% + 0.857\u00d78% = <span class=\"key\">10.86%<\/span>.<\/p>\n<p><b>(ii)<\/b> Relever at D/E = 0.5: \u03b2<sub>E<\/sub> = 0.857\u00d7(1 + 0.75\u00d70.5) = 1.179, so r<sub>E<\/sub> = 4% + 1.179\u00d78% = 13.43%. r<sub>D<\/sub> = r<sub>f<\/sub> = 4%.<br>WACC = (2/3)(13.43%) + (1/3)(1\u22120.25)(4%) = 8.95% + 1.00% = <span class=\"key\">9.95%<\/span>.<br>Check with the shortcut: r<sub>A<\/sub>(1 \u2212 t\u00b7D/V) = 10.86% \u00d7 (1 \u2212 0.25/3) = 9.95%.<\/p>\n<p><b>(iii)<\/b> The extra value is the <b>interest tax shield<\/b>: interest is deductible, so the government subsidizes debt. WACC bakes it into a lower discount rate. APV does it in two steps: value the project at r<sub>A<\/sub> = 10.86% as if all-equity, then add PV(t \u00d7 r<sub>D<\/sub> \u00d7 D<sub>t<\/sub>) each year, discounted at r<sub>A<\/sub> when debt is a constant fraction of value (as here) or at r<sub>D<\/sub> when the debt amount is fixed.<\/p>\n<p class=\"trap\">Trap: don't use the comp's D/E when computing the project's WACC. Unlever with the comp's leverage, relever with yours.<\/p>"], ["1B. Lease vs buy: break-even payment", "10 pts", "Machine $120,000, straight-line over 3 years, no salvage. t = 30%, after-tax borrowing rate 5%, annuity factor 2.7232.", "<p><b>(i)<\/b> PV cost of buying = price \u2212 PV(depreciation tax shields). Depreciation = 40,000/yr, shield = 0.30 \u00d7 40,000 = 12,000/yr.<br>PV(buy) = 120,000 \u2212 12,000 \u00d7 2.7232 = 120,000 \u2212 32,678 = <span class=\"key\">$87,322<\/span>.<\/p>\n<p>Lease cost is the after-tax payment: L(1 \u2212 0.30) \u00d7 2.7232. Set equal: 0.70 L \u00d7 2.7232 = 87,322, so L = 87,322 / 1.9062 = <span class=\"key\">$45,808<\/span>.<\/p>\n<p>At $44,000 &lt; $45,808, <b>lease<\/b>. NPV of leasing vs buying = (45,808 \u2212 44,000) \u00d7 0.70 \u00d7 2.7232 \u2248 +$3,447.<\/p>\n<p><b>(ii)<\/b> The depreciation tax shields are worth a lot to a profitable lessor that can use them right away, but almost nothing to Beta, which pays no tax for years (the shields are lost or pushed far into the future). Leasing moves ownership, and the shields, to the party that values them most. The lessor's after-tax cost of owning is lower than Beta's, so it can charge less than Beta's break-even and still earn a positive NPV. Other sources of gains to trade: a lessor's lower borrowing cost, unused debt capacity, and scale in servicing and reselling equipment.<\/p>\n<p class=\"trap\">Method from class: find PV(buy) first, then solve L(1\u2212t) \u00d7 annuity factor = PV(buy). The lessor's zero-NPV rate uses the same steps with the lessor's tax rate and cost of capital.<\/p>"], ["1C. Payout policy: dividend financed by new shares", "10 pts", "4M shares at $25 (V = $100M). Wants a $1 dividend ($4M) paid by issuing shares right after. Perfect markets.", "<p><b>(i)<\/b> On the ex-dividend date the price drops by the dividend: $25 \u2212 $1 = <span class=\"key\">$24<\/span> (firm worth $96M after $4M leaves). New shares sell at $24: 4,000,000 / 24 = <span class=\"key\">166,667 shares<\/span>. After the issue the firm is worth 96 + 4 = $100M over 4.1667M shares = $24 per share.<\/p>\n<p><b>(ii)<\/b> No change. A holder of one share had $25; now has $24 in stock + $1 cash = $25. Their ownership share falls to 4/4.1667 = 96%, but at a fair price, so no wealth transfer (MM dividend irrelevance).<\/p>\n<p><b>(iii)<\/b> With a 30% dividend tax and no capital gains tax, the price falls by the after-tax value: (1 \u2212 0.30) \u00d7 $1 = <span class=\"key\">$0.70<\/span>. Paying the dividend hands 30\u00a2 per share to the government with no offsetting benefit, plus issuance costs on the new shares. A repurchase or simply no payout is better; there's no reason to raise equity just to pay it out.<\/p>"], ["1D. Risk management and financial distress", "10 pts", "Debt face 100 due in 1 year. Assets 150 or 90 (50/50). Distress cost 20 if default. Hedge locks 120 in both states. Risk neutral, r = 0.", "<div class=\"scroll\"><table>\n<thead><tr><th><\/th><th class=\"n\">High<\/th><th class=\"n\">Low<\/th><th class=\"n\">Value today<\/th><\/tr><\/thead>\n<tbody>\n<tr><td>No hedge: firm<\/td><td class=\"n\">150<\/td><td class=\"n\">90 \u2212 20 = 70<\/td><td class=\"n\">110<\/td><\/tr>\n<tr><td>No hedge: debt<\/td><td class=\"n\">100<\/td><td class=\"n\">70<\/td><td class=\"n\">85<\/td><\/tr>\n<tr><td>No hedge: equity<\/td><td class=\"n\">50<\/td><td class=\"n\">0<\/td><td class=\"n\">25<\/td><\/tr>\n<tr><td>Hedge: firm<\/td><td class=\"n\">120<\/td><td class=\"n\">120<\/td><td class=\"n\">120<\/td><\/tr>\n<tr><td>Hedge: debt<\/td><td class=\"n\">100<\/td><td class=\"n\">100<\/td><td class=\"n\">100<\/td><\/tr>\n<tr><td>Hedge: equity<\/td><td class=\"n\">20<\/td><td class=\"n\">20<\/td><td class=\"n\">20<\/td><\/tr>\n<\/tbody><\/table><\/div>\n<p><b>(i)<\/b> Value rises from 110 to <span class=\"key\">120<\/span>. The +10 is avoided expected distress costs: 0.5 \u00d7 20. Hedging creates value only because of this friction.<\/p>\n<p><b>(ii)<\/b> Debt goes 85 \u2192 100 (+15); equity goes 25 \u2192 20 (\u22125). <b>Bondholders capture the whole gain and then some.<\/b><\/p>\n<p><b>(iii)<\/b> No. With debt already in place, shareholders lose 5 by hedging, so they won't (the same logic as asset substitution: equity is a call option and likes volatility). Fix: commit to hedging before the debt is issued, through a hedging covenant in the loan. Lenders then price the debt as safe (worth its face of 100 instead of 85), so shareholders raise more up front and capture the 10.<\/p>"], ["1E. Governance and executive compensation", "10 pts", "", "<p><b>(i)<\/b> Internal: <b>board of directors<\/b>. May fail because the CEO influences who gets picked; \"independent\" directors often have social ties to the CEO (only about 62% of boards are socially independent, Hwang and Kim). External: <b>market for corporate control<\/b> (takeover threat). May fail because takeovers are costly and slow, and managers can adopt defenses. External: <b>institutional investors / activists<\/b>. May fail because passive funds have weak incentives to monitor, monitoring has a free-rider problem, and their governance preferences aren't clear. (Also fine: stock-price-driven CEO turnover, Say-on-Pay.)<\/p>\n<p><b>(ii)<\/b> Mature, cash-rich firm: <b>restricted stock<\/b>. A risk-averse CEO values options well below their cost, so restricted stock delivers more value per dollar of grant, and a cash-rich mature firm's problem is over-investment and empire building, not too little risk-taking. Young biotech: <b>options<\/b>. The firm wants risk-taking on uncertain R&amp;D; the convex payoff offsets the CEO's risk aversion (otherwise the CEO under-invests), and options conserve cash.<\/p>\n<p><b>(iii)<\/b> (1) <b>Governance failure / board capture<\/b>: directors are close to CEOs and benchmark against peer pay, so they overstate how hard it is to cut pay (Bebchuk's \"outrage constraint\" camp). (2) <b>Fairness and information<\/b>: directors deal with CEOs directly and see that CEOs judge their pay against what they consider fair; a cut feels unfair and hurts intrinsic motivation, which investors at a distance underweight. The authors stress it's genuine disagreement, not necessarily agency.<\/p>"], ["1F. Divestiture and restructuring", "10 pts", "Sigma: no debt, MV 1,200. Insurance sales 300, Healthcare sales 100. InsureCo 500 sales / 1,000 MV; HealthCo 200 / 1,000.", "<div class=\"scroll\"><table>\n<thead><tr><th>Division<\/th><th class=\"n\">Sales<\/th><th class=\"n\">Comp MV/Sales<\/th><th class=\"n\">Imputed value<\/th><\/tr><\/thead>\n<tbody>\n<tr><td>Insurance<\/td><td class=\"n\">300<\/td><td class=\"n\">1,000/500 = 2.0\u00d7<\/td><td class=\"n\">600<\/td><\/tr>\n<tr><td>Healthcare<\/td><td class=\"n\">100<\/td><td class=\"n\">1,000/200 = 5.0\u00d7<\/td><td class=\"n\">500<\/td><\/tr>\n<tr class=\"tot\"><td>Sigma imputed<\/td><td><\/td><td><\/td><td class=\"n\">1,100<\/td><\/tr>\n<\/tbody><\/table><\/div>\n<p><b>(i)<\/b> Market value 1,200 &gt; imputed 1,100: a <span class=\"key\">diversification premium of 100<\/span>, about 9% of imputed value. Explanation: real synergies between the units, here the shared sales force (cross-selling, lower selling cost); also an internal capital market or more debt capacity from coinsurance.<\/p>\n<p><b>(ii)<\/b> Spin-off: distributes healthcare shares to Sigma's holders, raises no cash, usually tax-free, fully separates the unit. Divestiture: sells the unit to an outside buyer for cash; sensible if a buyer values it more, but Sigma doesn't need cash and the sale is taxable. Equity carve-out: IPOs a minority stake; raises some cash, sets a market price for the unit, and keeps control. Recommendation: since Sigma trades at a premium and the units share a sales force, a full separation would likely destroy the synergy. Keep it together, or at most do a minority carve-out to show the unit's value while keeping control. Evidence: average announcement returns are positive (divestitures +1.4%, spin-offs +3.3%, tracking stocks +3.0%, carve-outs +3.9%), and larger when the unit is unrelated. Healthcare here is related, so expect a smaller gain.<\/p>"], ["2. M&amp;A valuation and synergies", "20 pts", "Bidder: 50M shares at $30 (1,500), no debt, NI 100. Seller: MV 300, revenue 100 growing 2%, r = 10%.", "<p><b>(A)<\/b><\/p>\n<div class=\"scroll\"><table>\n<thead><tr><th>Year 1<\/th><th class=\"n\">$M<\/th><\/tr><\/thead>\n<tbody>\n<tr><td>Revenue<\/td><td class=\"n\">100.00<\/td><\/tr>\n<tr><td>\u2212 Operating costs (58%)<\/td><td class=\"n\">\u221258.00<\/td><\/tr>\n<tr><td>\u2212 Depreciation (6%)<\/td><td class=\"n\">\u22126.00<\/td><\/tr>\n<tr class=\"tot\"><td>EBIT<\/td><td class=\"n\">36.00<\/td><\/tr>\n<tr><td>\u2212 Taxes (25%)<\/td><td class=\"n\">\u22129.00<\/td><\/tr>\n<tr class=\"tot\"><td>NOPAT<\/td><td class=\"n\">27.00<\/td><\/tr>\n<tr><td>+ Depreciation<\/td><td class=\"n\">6.00<\/td><\/tr>\n<tr><td>\u2212 CapEx (8%)<\/td><td class=\"n\">\u22128.00<\/td><\/tr>\n<tr><td>\u2212 Increase in NWC (1%)<\/td><td class=\"n\">\u22121.00<\/td><\/tr>\n<tr class=\"tot\"><td>Free cash flow<\/td><td class=\"n\">24.00<\/td><\/tr>\n<\/tbody><\/table><\/div>\n<p>V = 24 / (0.10 \u2212 0.02) = <span class=\"key\">300<\/span>, equal to market value. The forecast is consistent.<\/p>\n<p><b>(B)<\/b> V to Bidder = 24 / (0.10 \u2212 0.04) = <span class=\"key\">400<\/span>. Synergies = 400 \u2212 300 = <span class=\"key\">100<\/span>.<\/p>\n<p><b>(C)<\/b> Premium = 360 \u2212 300 = 60 goes to Seller's shareholders. NPV to Bidder = synergies \u2212 premium = 100 \u2212 60 = <span class=\"key\">+40<\/span> (equivalently 400 \u2212 360). Maximum price = 400 (NPV = 0).<\/p>\n<p><b>(D)<\/b> Class method: Bidder's price after the announcement reflects its NPV. P = (1,500 + 40) / 50 = <span class=\"key\">$30.80<\/span>. Shares = 360 / 30.80 = <span class=\"key\">11.69M<\/span>. Check: combined value 1,500 + 400 = 1,900 over 61.69M shares = $30.80; Seller holders own 11.69 \u00d7 30.80 = 360.<\/p>\n<p class=\"trap\">Trap: 360 / $30 = 12M shares overpays. Seller would get 12/62 \u00d7 1,900 = 367.7, because the pre-deal $30 ignores the deal's NPV.<\/p>\n<p><b>(E)<\/b> Combined NI = 100 + 27 = 127 over 61.69M shares, so EPS = <span class=\"key\">$2.059<\/span> vs $2.00: accretive by about 3%. It isn't evidence of value: accretion happens mechanically whenever the target's P/E (300/27 = 11.1\u00d7) is below the bidder's (1,500/100 = 15\u00d7). The same deal with zero synergies (NPV = \u221260) would still be accretive (12.5M shares, EPS 2.03). EPS ignores growth and risk; judge by NPV. Evidence: targets earn large positive announcement returns (about 18 to 25%); acquirers are near zero or slightly negative, and worse in stock deals than cash deals (stock can signal overvalued shares, as with AOL\u2013Time Warner); combined returns are about +1 to 2%.<\/p>"], ["3. Debt\u2013equity conflicts: asset substitution", "20 + 4 EC", "Raise 50. Project S pays 60 for sure. Project R pays 92 or 20 (50/50). Risk neutral, r = 0, no taxes or bankruptcy costs.", "<p><b>(A)<\/b> NPV(S) = 60 \u2212 50 = <span class=\"key\">10<\/span>. E[R] = 0.5(92) + 0.5(20) = 56, NPV(R) = <span class=\"key\">6<\/span>. All-equity picks S.<\/p>\n<p><b>(B)<\/b> Face F = 50. Equity with S: 60 \u2212 50 = 10. Equity with R: 0.5(92 \u2212 50) + 0.5(0) = 21. Management picks <b>R<\/b>: equity keeps the upside and the lender eats the downside (equity is a call option on the firm). Lender gets 0.5(50) + 0.5(20) = <span class=\"key\">35<\/span>, a loss of 15 on a 50 loan.<\/p>\n<p><b>(C)<\/b> Lender anticipates R: 0.5F + 0.5(20) = 50, so <span class=\"key\">F = 80<\/span>. With F = 80: equity from S = max(60 \u2212 80, 0) = 0; from R = 0.5(92 \u2212 80) = 6. Picks R. Equity NPV = 6 (they invested nothing). Compared with 10 under S, <b>equity holders bear the 4 of lost value<\/b> through the higher face value. (S would only be chosen if 60 \u2212 F \u2265 0.5(92 \u2212 F), i.e. F \u2264 28, which can't fund 50.)<\/p>\n<p><b>(D)<\/b> Borrow 20. If S, debt is safe: F = 20. Equity from S: 60 \u2212 20 = 40. From R: 0.5(92 \u2212 20) + 0.5(20 \u2212 20) = 36. Picks <b>S<\/b>, so F = 20 is consistent (debt risk-free). Founders' NPV = 40 \u2212 30 = <span class=\"key\">10<\/span>. Less leverage means R's bad state no longer pushes losses onto the lender; equity bears the downside itself, so its payoff stops looking like an option and the risk-shifting incentive disappears.<\/p>\n<p><b>(E, extra credit)<\/b> (1) <b>Convertible debt<\/b>: in the good state the lender converts and takes part of the upside, shrinking equity's gain from R. Example: face 50 convertible into 80% of equity. Under S the lender doesn't convert (0.8 \u00d7 60 = 48 &lt; 50), equity gets 10. Under R the lender converts in the good state (0.8 \u00d7 92 = 73.6 &gt; 50), equity gets 0.5 \u00d7 0.2 \u00d7 92 = 9.2 &lt; 10, so S is chosen and the lender is repaid 50. Any share between about 78% and 83% works. (2) <b>Covenants / short-term or staged debt<\/b>: restrict investment choices or make the debt roll over before payoffs are locked in, so lenders can reprice or refuse if management shifts risk. (Collateral pledged on the safe asset also works.)<\/p>"], ["4. Convertible debt and warrants", "20 pts", "1-year convert, face 1,000, 3% coupon at maturity (1,030), converts into 25 shares. S = 40 \u2192 52 or 32. r<sub>f<\/sub> = 5% (0.9524).", "<p><b>(A)<\/b> Straight debt = 1,030 \u00d7 0.9524 = <span class=\"key\">$980.97<\/span>.<\/p>\n<p><b>(B)<\/b> Up: 25 \u00d7 52 = 1,300 &gt; 1,030, <b>convert<\/b>, payoff 1,300. Down: 25 \u00d7 32 = 800 &lt; 1,030, don't convert, payoff 1,030.<br>Risk-neutral q = (1.05 \u00d7 40 \u2212 32) / (52 \u2212 32) = (42 \u2212 32)/20 = <span class=\"key\">0.50<\/span>.<br>Conversion option payoff: 270 up, 0 down. Value = 0.5 \u00d7 270 \u00d7 0.9524 = <span class=\"key\">$128.57<\/span>.<br>Convertible = 980.97 + 128.57 = <span class=\"key\">$1,109.54<\/span> (check: (0.5\u00d71,300 + 0.5\u00d71,030) \u00d7 0.9524).<\/p>\n<p><b>(C)<\/b> Sold at 1,000 but worth 1,109.54: bondholders gain <b>$109.54 per bond<\/b>, existing shareholders lose the same. Why accept: the firm may be cash-constrained or distressed with weak bargaining power; managers may think the stock is undervalued and want to avoid issuing equity now (adverse selection); the lower coupon eases cash flow (the 3% vs a straight-debt rate).<\/p>\n<p><b>(D)<\/b> (a) Call, K = 45: payoff 7 up, 0 down. C = 0.5 \u00d7 7 \u00d7 0.9524 = <span class=\"key\">$3.33<\/span>. (b) Dilution factor N/(N + N<sub>W<\/sub>) = 2/(2 + 0.5) = <span class=\"key\">0.80<\/span> (same as 1/(1 + 0.25) from the slides). (c) Warrant = 0.80 \u00d7 3.33 = <span class=\"key\">$2.67<\/span>.<\/p>\n<p><b>(E)<\/b> Pecking order: internal funds \u2192 safe debt \u2192 risky debt \u2192 <b>hybrids like convertibles<\/b> \u2192 equity. Converts sit between debt and equity: less information-sensitive than equity (equity is only issued in good states, \"backdoor equity\"), more than straight debt. Pro-cyclical because in hot markets high stock prices and volatility make the conversion option valuable and convertible-arbitrage funds supply ready demand; in downturns those buyers lose funding, credit spreads widen and conversion looks unlikely, so issuance dries up.<\/p>"]];
+const FCARDS = [
+ ["Why can WACC be below r_A?","Interest is tax-deductible. The tax shield lowers the after-tax cost of debt, so WACC = rA(1 - t D/V). Without taxes, WACC = rA whatever the mix (MM)."],
+ ["When use APV instead of WACC?","When leverage changes over time (LBO paydown), debt is tied to the project (subsidized loans), or you want financing effects shown separately. WACC assumes a constant D/V."],
+ ["APV: what rate for the tax shields?","rD if the dollar amount of debt is fixed (shields as safe as the debt). rA if debt is kept at a constant fraction of value (shields move with firm value)."],
+ ["What is debt overhang?","With risky debt outstanding, part of any new project's value goes to creditors, so equity may reject positive-NPV projects it has to fund. Fixes: renegotiate, short-term debt, less leverage."],
+ ["What is asset substitution?","Levered equity is a call on firm value, so it gains from risk. Managers acting for equity pick riskier, even lower-NPV, projects and push losses onto creditors. Rational creditors price it in, so equity bears the cost upfront."],
+ ["How does less leverage fix asset substitution?","With little debt, the risky project's bad state no longer pushes losses onto lenders. Equity bears the downside itself, its payoff stops looking like an option, and the safe high-NPV project wins."],
+ ["Reluctance to liquidate?","Equity holders of a distressed firm keep operating (a free option on recovery) even when liquidating is worth more, because liquidation value goes mostly to creditors."],
+ ["Why might good firms prefer short-term debt?","It signals confidence (they expect to refinance on better terms) and is less sensitive to private information. It also limits risk-shifting and overhang. Cost: rollover risk."],
+ ["Maturity mismatch and aggregate refinancing risk?","Don't fund long-lived assets with short debt (you may have to refinance in a bad market). Avoid clustering maturities, especially when many firms refinance at once."],
+ ["Pecking order: why?","Managers know more than investors. Equity is the most information-sensitive, so issuing it signals overvaluation and the price falls. Order: internal funds, safe debt, risky debt, hybrids, equity."],
+ ["How does leverage affect product-market competition?","Highly levered firms are vulnerable: rivals can cut prices or expand to push them toward distress (Massey Ferguson). Customers, suppliers and employees also demand more or leave."],
+ ["Operating vs financing lease?","A financing lease transfers most of the risks and rewards of ownership (long term, most of the asset's life, bargain purchase). Under ASC 842 both now go on the balance sheet as right-of-use asset plus lease liability."],
+ ["Why lease rather than buy?","Tax shields go to whoever can use them, the lessee preserves cash, the lessor may have cheaper capital or unused debt capacity, and lessors have scale in maintenance and resale."],
+ ["Dividends vs repurchases?","Equivalent in perfect markets. In practice dividends are sticky commitments: cuts are punished, initiations rewarded. Repurchases are flexible, track earnings with a lag, and are more tax-efficient because holders choose when to realize gains."],
+ ["Price drop on the ex-dividend date?","Perfect markets: the full dividend. With taxes: D(1 - td)/(1 - tg). With 30% dividend tax and no capital gains tax, a $1 dividend drops the price $0.70."],
+ ["Does a repurchase raise EPS?","Mechanically yes (fewer shares), but it's a paper effect. Value only changes if the price paid differs from true value or the cash would otherwise be wasted."],
+ ["Why hedge if shareholders can diversify?","Only frictions justify it: distress costs that destroy people and projects, convex taxes, more debt capacity, undiversified owners. Smoothing earnings for managers isn't a reason."],
+ ["Who gains when a levered firm hedges?","Often the debt: it becomes safer, so bondholders capture much of the gain and equity can even lose. Fix: commit to hedging (covenant) before the debt is priced."],
+ ["Why not hedge 100%?","Managers keep upside for incentives and because they hold price views; loan covenants can cap hedging; mark-to-market accounting can add reported earnings volatility. Citgo lesson: over-hedging then turning to speculation."],
+ ["Apache's costless collar?","Buy a put (floor on prices) and sell a call (give up upside above a cap) so no cash changes hands. Keeps exposure in the middle range."],
+ ["Internal vs external governance mechanisms?","Internal: board of directors, executive pay. External: market for corporate control (takeovers), institutional investors and activists, stock price driving CEO turnover, Say-on-Pay."],
+ ["Why might boards fail to discipline?","CEOs influence who sits on the board; 'independent' directors often have social ties (only about 62% are socially independent)."],
+ ["Restricted stock vs options?","Options give convex payoffs that push a risk-averse CEO toward risk: good for growth firms like biotech. A risk-averse CEO values restricted stock closer to its cost and it doesn't reward excess risk: better for mature, cash-rich firms."],
+ ["Say-on-Pay: does it work?","Votes pass about 90% of the time, but the threat matters: having the vote lowers CEO pay about 6.6% and raises value about 2.4% (Barry 2024). Directors who fail it lose seats."],
+ ["Edmans, Gosling, Jenter: boards vs investors?","Boards prioritize attracting and retaining the CEO; investors prioritize incentives. Boards think cutting pay hurts quality and motivation; investors disagree. Fairness and recognition drive CEO motivation."],
+ ["Is EPS accretion good?","No. A stock deal is accretive whenever the target's P/E is below the bidder's, even with negative NPV. Judge by NPV = synergies - premium."],
+ ["Cash vs stock: who bears what?","Cash: target holders exit with the premium; bidder holders bear all synergy risk. Stock: target holders share synergies and any bidder overvaluation. Bidders with overvalued stock prefer stock, so stock deals get worse announcement returns."],
+ ["Why do firms merge?","Good: operating synergies (scale, scope, cross-selling), market power, tax benefits, better management, technology. Weak: diversification (holders can do it), EPS growth, hubris, empire building, overvalued stock."],
+ ["Who gains in M&A on announcement?","Targets: large positive abnormal returns (about 18 to 25%; average premium 45%). Bidders: near zero or slightly negative, better for cash, private or small targets, early in a wave. Combined: about +1 to 2%."],
+ ["Shares to issue in a stock deal?","Bidder's post-announcement price P = (VA + NPV_A)/NA. Shares = offer / P. Dividing by the pre-deal price overpays the target."],
+ ["Spin-off vs carve-out vs sell-off?","Sell-off: cash, taxable, best if a buyer values it more. Spin-off: shares to holders, no cash, tax-free. Carve-out: minority IPO, raises cash, keeps control and sets a market price."],
+ ["Restructuring announcement returns?","Divestitures +1.4%, spin-offs +3.3%, tracking stocks +3.0%, equity carve-outs +3.9%. Larger when the unit is unrelated to the parent."],
+ ["Diversification discount?","Conglomerates often trade below the sum of segment values imputed from pure-play multiples (cross-subsidies, agency, hard to value). A premium suggests real synergies."],
+ ["Why issue convertibles?","Lower coupon; investors get a bond floor plus upside. Useful when managers think stock is undervalued ('backdoor equity'), collateral is thin, or to curb risk-shifting. Not a free lunch: holders give up upside."],
+ ["Why are convertibles usually callable?","The call lets the issuer cap the holder's upside and force conversion once the stock has risen."],
+ ["Why is convertible issuance pro-cyclical?","High prices and volatility make the conversion option valuable and convert-arbitrage funds supply demand in hot markets; in downturns that funding disappears and spreads widen."],
+ ["Why do warrants trade below calls?","Exercise creates new shares and dilutes value. Warrant = Call x N/(N + Nw) = Call/(1 + q)."],
+ ["AMC / Silver Lake lesson?","Conversion at $13.50 when the stock was far higher delevered AMC and helped other creditors, but was real economic dilution for existing holders."],
+ ["Real options in one line?","NPV ignores flexibility: abandon (put), expand or delay (call). Value with a binomial tree and risk-neutral q; more volatility, more option value."]
+];
+const FSHEET = `<h3>Valuation</h3>
+<pre>FCF = EBIT(1-t) + Dep - CapEx - dNWC
+Growing perpetuity V0 = C1/(r - g)
+Annuity factor = sum of discount factors
+Binomial q = ((1+rf)S - Sd)/(Su - Sd)
+Value = [q Vu + (1-q) Vd] / (1+rf)</pre>
+<h3>WACC and APV</h3>
+<pre>bA = bE / [1 + (1-t) D/E]     (bD = 0)
+bE = bA [1 + (1-t) D/E]
+rE = rf + bE (MRP)      rD = rf if bD = 0
+WACC = E/V rE + D/V (1-t) rD = rA(1 - t D/V)
+Unlever at COMP's D/E, relever at YOURS
+APV = NPV at rA + PV(t rD D) - costs
+ shields at rD if D fixed, rA if D/V fixed
+Permanent debt: PV(ITS) = t D</pre>
+<h3>Lease vs buy</h3>
+<pre>Discount at after-tax rD(1-t)
+PV(buy) = Price - t Dep AF - PV(AT salvage)
+Break-even: L(1-t) AF = PV(buy)
+Lease if offer &lt; break-even
+Lessor zero-NPV: same, lessor t and r
+Payments at start of year: AF x (1+r)</pre>
+<h3>Hedging and distress</h3>
+<pre>State payoff = assets, minus distress cost if
+ assets &lt; face. Debt = min(F, net), E = rest
+Gain from hedge = avoided E[distress cost]
+Debt usually captures it: commit before borrowing</pre>
+<h3>Asset substitution</h3>
+<pre>Equity = max(V - F, 0): a call on the firm
+Naive F: equity picks risky R
+Rational lender: p F + (1-p) Rbad = loan
+Equity NPV falls to NPV(R): equity pays
+Less debt = no default in bad state = picks S
+Fixes: convertible, covenants, short debt</pre>
+<h3>Convertibles and warrants</h3>
+<pre>Straight = (Face + coupon) / (1+rf)
+Convert iff ratio x S &gt; bond payoff
+Option = q (ratio Su - payoff) / (1+rf)
+Convertible = straight + option
+Warrant = Call x N/(N+Nw) = Call/(1+Nw/N)</pre>
+<h3>Payout</h3>
+<pre>Ex-div drop = D(1-td)/(1-tg)
+Div financed by issue: shares = Div / P_ex
+ holder wealth unchanged (MM)</pre>
+<h3>M&amp;A</h3>
+<pre>Synergy = V_AB - V_A - V_B
+Premium = Price - V_B  (target gain)
+NPV_bidder = Synergy - Premium
+Max price = V_B + Synergy
+Stock: P_new = (V_A + NPV_A)/N_A
+ shares = offer / P_new
+EPS accretive iff target P/E &lt; bidder P/E
+Returns: target +18-25%, bidder ~0, both +1-2%</pre>
+<h3>Divestiture</h3>
+<pre>Imputed = sum(segment metric x comp multiple)
+MV &gt; imputed: premium; MV &lt; imputed: discount
+Divest +1.4  Spin +3.3  Track +3.0  Carve +3.9 %</pre>`;
+
+const r2 = x => Math.round(x*100)/100;
+const df4 = r => Math.round(10000/(1+r))/10000;
+const pc = x => (x*100).toFixed(2)+'%';
+const usd = x => '$'+Math.round(x).toLocaleString('en-US');
+const tolOf = (a,abs,rel) => Math.max(abs, Math.abs(a)*rel);
+
+/* each generator returns {name, text, fields:[[id,label,hint,ans,tol]], sel:[id,label,[[v,l]],ans]|null, explain} */
+const FGEN = {
+ wacc(){
+  const bE=pick([1.1,1.2,1.3,1.4,1.5,1.6,1.8]), de=pick([0.4,0.5,0.6,0.8,1.0,1.2]), t=pick([0.21,0.25,0.3,0.35]);
+  const rf=pick([0.03,0.04,0.05]), mrp=pick([0.05,0.06,0.07,0.08]), de2=pick([0.25,0.5,0.75,1.0].filter(x=>x!==de));
+  const bA=bE/(1+(1-t)*de), rA=rf+bA*mrp, bE2=bA*(1+(1-t)*de2), rE=rf+bE2*mrp, wD=de2/(1+de2), wacc=(1-wD)*rE+wD*(1-t)*rf;
+  return {name:'WACC from a comparable',
+   text:`<p>A pure-play comparable has equity beta <b>${bE.toFixed(2)}</b> and D/E <b>${de.toFixed(2)}</b>. Your project will be financed at D/E <b>${de2.toFixed(2)}</b>. Debt is risk-free (beta 0). r<sub>f</sub> <b>${pc(rf)}</b>, market risk premium <b>${pc(mrp)}</b>, tax rate <b>${Math.round(t*100)}%</b>.</p><p class="muted">Enter rates in percent, e.g. 9.95.</p>`,
+   fields:[['bA','Asset beta',"unlever at the comp's D/E",bA,0.006],['rA','r_A (%)','all-equity rate',rA*100,0.06],['bE','Project equity beta','relever at your D/E',bE2,0.006],['rE','r_E (%)','',rE*100,0.06],['w','WACC (%)','',wacc*100,0.06]],
+   sel:null,
+   explain:`bA = ${bE.toFixed(2)} / (1 + ${(1-t).toFixed(2)} x ${de.toFixed(2)}) = <b>${f3(bA)}</b>. rA = ${pc(rf)} + ${f3(bA)} x ${pc(mrp)} = <b>${pc(rA)}</b>.<br>bE = ${f3(bA)} x (1 + ${(1-t).toFixed(2)} x ${de2.toFixed(2)}) = <b>${f3(bE2)}</b>. rE = <b>${pc(rE)}</b>.<br>D/V = ${f3(wD)}. WACC = ${f3(1-wD)} x ${pc(rE)} + ${f3(wD)} x ${(1-t).toFixed(2)} x ${pc(rf)} = <b>${pc(wacc)}</b>. Check: rA(1 - t D/V) = ${pc(rA*(1-t*wD))}.`};
+ },
+ lease(){
+  const P=pick([60,90,120,150,180,240])*1000, N=pick([3,4,5]), t=pick([0.21,0.25,0.3,0.35]), r=pick([0.04,0.05,0.06]);
+  const dfs=[...Array(N)].map((_,i)=>Math.round(10000/Math.pow(1+r,i+1))/10000), AF=dfs.reduce((a,b)=>a+b,0);
+  const dep=P/N, sh=t*dep, pvb=P-sh*AF, L=pvb/((1-t)*AF);
+  const offer=Math.round(L*(1+pick([-0.05,-0.03,-0.02,0.02,0.03,0.05]))/100)*100;
+  return {name:'Lease vs buy break-even',
+   text:`<p>Equipment costs <b>${usd(P)}</b>, straight-line to zero over <b>${N}</b> years, no salvage. A ${N}-year lease has payments at the <b>end</b> of each year, tax-deductible. Tax rate <b>${Math.round(t*100)}%</b>, after-tax borrowing rate <b>${pc(r)}</b>. Discount factors: ${dfs.map((d,i)=>`yr ${i+1} ${d.toFixed(4)}`).join(', ')}; annuity factor <b>${AF.toFixed(4)}</b>. The lessor offers <b>${usd(offer)}</b> a year.</p>`,
+   fields:[['sh','Depreciation tax shield per year ($)','',sh,1],['pvb','PV cost of buying ($)','price - PV(shields)',pvb,tolOf(pvb,5,0.001)],['L','Break-even pre-tax payment ($)','',L,tolOf(L,5,0.002)]],
+   sel:['dec','Lease or buy at the offer?',[['lease','Lease'],['buy','Buy']],offer<L?'lease':'buy'],
+   explain:`Depreciation ${usd(dep)}, shield ${Math.round(t*100)}% x ${usd(dep)} = <b>${usd(sh)}</b>/yr.<br>PV(buy) = ${usd(P)} - ${usd(sh)} x ${AF.toFixed(4)} = <b>${usd(pvb)}</b>.<br>L x ${(1-t).toFixed(2)} x ${AF.toFixed(4)} = ${usd(pvb)}, so L = <b>${usd(L)}</b>. Offer ${usd(offer)} is ${offer<L?'below break-even: lease':'above break-even: buy'}.`};
+ },
+ hedge(){
+  const F=pick([80,90,100,110,120]), H=F+pick([30,40,50,60]), Lo=F-pick([10,15,20,25,30]), c=pick([10,15,20,25].filter(x=>x<Lo)), p=pick([0.5,0.5,0.6,0.4]);
+  const mean=p*H+(1-p)*Lo; if(mean<F+5) return FGEN.hedge();
+  const lowNet=Lo-c, Vn=p*H+(1-p)*lowNet, Dn=p*F+(1-p)*lowNet, En=p*(H-F), Vh=mean, Eh=mean-F;
+  return {name:'Hedging and distress costs',
+   text:`<p>Debt with face value <b>${F}</b> is due in one year. Assets will be worth <b>${H}</b> (probability ${p}) or <b>${Lo}</b> (probability ${r2(1-p)}). Default costs <b>${c}</b> in distress costs. A costless forward locks in <b>${r2(mean)}</b> in both states. Risk neutral, r = 0.</p>`,
+   fields:[['vn','Firm value, no hedge','',Vn,0.06],['vh','Firm value, hedged','',Vh,0.06],['dn','Debt value, no hedge','',Dn,0.06],['en','Equity value, no hedge','',En,0.06],['eh','Equity value, hedged','',Eh,0.06]],
+   sel:['dec','With debt in place, will shareholders choose to hedge?',[['y','Yes'],['n','No']],Eh>En?'y':'n'],
+   explain:`No hedge: low state defaults, investors get ${Lo} - ${c} = ${lowNet}. V = ${p}(${H}) + ${r2(1-p)}(${lowNet}) = <b>${r2(Vn)}</b>; debt = ${p}(${F}) + ${r2(1-p)}(${lowNet}) = <b>${r2(Dn)}</b>; equity = ${p}(${H-F}) = <b>${r2(En)}</b>.<br>Hedge: no default. V = <b>${r2(Vh)}</b>, debt = ${F}, equity = <b>${r2(Eh)}</b>.<br>Gain ${r2(Vh-Vn)} = avoided expected distress cost ${r2(1-p)} x ${c}. Debt gains ${r2(F-Dn)}, equity ${Eh>En?'gains':'loses'} ${r2(Math.abs(Eh-En))}, so shareholders ${Eh>En?'would':'would not'} hedge once the debt is priced. Commit to hedging before borrowing.`};
+ },
+ sub(){
+  const I=pick([40,50,60,80,100]), sN=pick([6,8,10,12,15]), rN=sN-pick([2,3,4,5]), S=I+sN, ER=I+rN;
+  const bad=Math.round(I*pick([0.2,0.3,0.4])), good=2*ER-bad;
+  const eqSn=S-I, eqRn=0.5*(good-I), lendN=0.5*I+0.5*bad, Fst=2*I-bad;
+  const eqS=Math.max(S-Fst,0), eqR=0.5*(good-Fst);
+  if(!(eqRn>eqSn&&eqR>eqS&&Fst<good)) return FGEN.sub();
+  return {name:'Asset substitution',
+   text:`<p>A start-up raises <b>${I}</b> today, all borrowed, for one of two projects. <b>S</b> pays <b>${S}</b> for sure. <b>R</b> pays <b>${good}</b> or <b>${bad}</b>, 50/50. Risk neutral, r = 0, no taxes or bankruptcy costs. Management picks after financing, for equity.</p>`,
+   fields:[['ns','NPV of S','',sN,0.06],['nr','NPV of R','',rN,0.06],['er','Equity value from R if face = '+I,'naive lender',eqRn,0.06],['ln','Lender expected payoff (naive)','',lendN,0.06],['F','Break-even face value','rational lender expects R',Fst,0.06],['ev','Equity NPV at that face','',Math.max(eqS,eqR),0.06]],
+   sel:['dec','Project chosen with full debt?',[['S','S (safe)'],['R','R (risky)']],'R'],
+   explain:`NPV(S) = ${S} - ${I} = <b>${sN}</b>; E[R] = 0.5(${good}) + 0.5(${bad}) = ${ER}, NPV(R) = <b>${rN}</b>.<br>Face ${I}: equity from S = ${eqSn}, from R = 0.5(${good} - ${I}) = <b>${r2(eqRn)}</b>, so picks R. Lender gets 0.5(${I}) + 0.5(${bad}) = <b>${r2(lendN)}</b>.<br>Rational: 0.5F + 0.5(${bad}) = ${I}, F = <b>${Fst}</b>. Equity from S = ${eqS}, from R = 0.5(${good} - ${Fst}) = <b>${r2(eqR)}</b>. Equity's NPV drops from ${sN} to ${r2(eqR)}: equity bears the agency cost.`};
+ },
+ conv(){
+  const S0=pick([20,25,30,40,50,60]), Su=Math.round(S0*pick([1.2,1.25,1.3,1.4])), Sd=Math.round(S0*pick([0.7,0.75,0.8])), rf=pick([0.04,0.05,0.06]), fac=df4(rf);
+  const c=pick([0,0.02,0.03,0.04,0.05]), pay=1000*(1+c), ratio=Math.round(pay/S0);
+  if(!(ratio*Su>pay&&ratio*Sd<pay)) return FGEN.conv();
+  const K=Math.round((S0+Su)/2), N=pick([2,4,5,10]), Nw=N*pick([0.1,0.2,0.25]);
+  const q=((1+rf)*S0-Sd)/(Su-Sd), st=pay*fac, opt=q*(ratio*Su-pay)*fac, call=q*(Su-K)*fac, dil=N/(N+Nw);
+  return {name:'Convertible bond and warrants',
+   text:`<p>A 1-year convertible: face <b>$1,000</b>, coupon <b>${Math.round(c*100)}%</b> paid at maturity (holder gets <b>${usd(pay)}</b> if no conversion), convertible into <b>${ratio}</b> shares. Stock is <b>$${S0}</b> today and goes to <b>$${Su}</b> or <b>$${Sd}</b>. r<sub>f</sub> ${pc(rf)}, 1/(1+r<sub>f</sub>) = <b>${fac.toFixed(4)}</b>. Treat straight debt as risk-free.</p><p>Separately, <b>${N}M</b> shares outstanding; the firm issues <b>${r2(Nw)}M</b> one-year warrants with strike <b>$${K}</b>.</p>`,
+   fields:[['sd','Straight-debt value ($)','',st,0.6],['q','Risk-neutral q','',q,0.003],['op','Conversion option ($)','',opt,0.6],['cv','Convertible value ($)','',st+opt,0.8],['ca','Call value, strike '+K,'',call,0.02],['wr','Warrant value','call x dilution factor',call*dil,0.02]],
+   sel:null,
+   explain:`Straight = ${usd(pay)} x ${fac.toFixed(4)} = <b>${f2(st)}</b>.<br>Up: ${ratio} x ${Su} = ${ratio*Su} &gt; ${pay}, convert. Down: ${ratio} x ${Sd} = ${ratio*Sd} &lt; ${pay}, take ${pay}.<br>q = (${(1+rf).toFixed(2)} x ${S0} - ${Sd}) / (${Su} - ${Sd}) = <b>${f4(q)}</b>. Option = ${f4(q)} x ${ratio*Su-pay} x ${fac.toFixed(4)} = <b>${f2(opt)}</b>. Convertible = <b>${f2(st+opt)}</b>.<br>Call: payoff ${Su-K} up, 0 down: ${f4(q)} x ${Su-K} x ${fac.toFixed(4)} = <b>${f2(call)}</b>. Dilution ${N}/(${N} + ${r2(Nw)}) = ${f3(dil)}. Warrant = <b>${f2(call*dil)}</b>.`};
+ },
+ ma(){
+  const R=pick([80,100,120,150,200]), oc=pick([0.5,0.55,0.58,0.6,0.62]), dp=pick([0.04,0.05,0.06]), t=pick([0.21,0.25,0.3]), cx=dp+pick([0.01,0.02,0.03]), nw=pick([0.01,0.02]);
+  const r=pick([0.09,0.1,0.11,0.12]), g=pick([0.01,0.02,0.03]), g2=g+pick([0.01,0.02]);
+  const ebit=R*(1-oc-dp), nopat=ebit*(1-t), fcf=nopat+R*dp-R*cx-R*nw;
+  if(fcf<=0) return FGEN.ma();
+  const Vs=fcf/(r-g), Vb=fcf/(r-g2), syn=Vb-Vs;
+  const NA=pick([40,50,80,100]), PA=pick([20,25,30,40,50]), VA=NA*PA, pe=pick([12,14,15,16,18,20]), NIA=r2(VA/pe);
+  const offer=Math.round((Vs+syn*pick([0.3,0.4,0.5,0.6]))/5)*5;
+  const npv=Vb-offer, Pn=(VA+npv)/NA, sh=offer/Pn, eps0=NIA/NA, eps1=(NIA+nopat)/(NA+sh);
+  return {name:'M&amp;A: synergies and payment',
+   text:`<p>Bidder: <b>${NA}M</b> shares at <b>$${PA}</b>, no debt, net income <b>${NIA}</b>. Target (no debt) forecast for year 1: revenue <b>${R}</b>, operating costs ${Math.round(oc*100)}%, depreciation ${Math.round(dp*100)}%, CapEx ${Math.round(cx*100)}%, added NWC ${Math.round(nw*100)}% of revenue, tax ${Math.round(t*100)}%. Everything grows at <b>${pc(g)}</b> forever; cost of capital <b>${pc(r)}</b>. Bidder can raise growth to <b>${pc(g2)}</b>. Offer: <b>${offer}</b>. Target net income = NOPAT.</p><p class="muted">$ millions.</p>`,
+   fields:[['f','Target year-1 FCF','',fcf,0.03],['vs','Standalone value','FCF/(r - g)',Vs,tolOf(Vs,0.3,0.003)],['sy','Synergies','',syn,tolOf(syn,0.3,0.004)],['np','Bidder NPV at the offer','',npv,tolOf(npv,0.3,0.004)],['pn','Bidder price if paid in stock ($)','(V_A + NPV)/N_A',Pn,0.02],['sh','New shares issued (M)','',sh,tolOf(sh,0.02,0.003)],['ep','Post-deal EPS ($)','stock deal',eps1,0.004]],
+   sel:['dec','Is the stock deal EPS-accretive?',[['y','Accretive'],['n','Dilutive']],eps1>eps0?'y':'n'],
+   explain:`EBIT = ${R} x (1 - ${oc} - ${dp}) = ${f2(ebit)}; NOPAT = ${f2(nopat)}; FCF = ${f2(nopat)} + ${f2(R*dp)} - ${f2(R*cx)} - ${f2(R*nw)} = <b>${f2(fcf)}</b>.<br>Standalone = ${f2(fcf)}/(${r} - ${g}) = <b>${f2(Vs)}</b>; to bidder = ${f2(fcf)}/(${r} - ${r2(g2)}) = ${f2(Vb)}; synergies = <b>${f2(syn)}</b>.<br>Premium ${f2(offer-Vs)} to target; bidder NPV = ${f2(Vb)} - ${offer} = <b>${f2(npv)}</b> (max price ${f2(Vb)}).<br>Stock: P = (${VA} + ${f2(npv)})/${NA} = <b>$${f2(Pn)}</b>; shares = ${offer}/${f2(Pn)} = <b>${f3(sh)}M</b>.<br>EPS: before ${f3(eps0)}, after (${NIA} + ${f2(nopat)})/${f3(NA+sh)} = <b>${f3(eps1)}</b>, ${eps1>eps0?'accretive':'dilutive'}. Target P/E ${f2(offer/nopat)} at the offer vs bidder ${pe}: that, not value, drives it.`};
+ }
+};
+const FKINDS=[['ma','M&A'],['sub','Asset sub'],['conv','Converts'],['wacc','WACC'],['lease','Lease'],['hedge','Hedging']];
+function fdNew(kind){ const D=S.fd; D.kind=kind||D.kind; D.p=FGEN[D.kind](); D.checked=false; D.res=null; }
+function renderFDrill(){
+  const D=S.fd; if(!D.p) fdNew();
+  const st=(store.get().fd||{})[D.kind]||{n:0,full:0};
+  const p=D.p, seg=`<div class="seg">${FKINDS.map(k=>`<button class="${D.kind===k[0]?'on':''}" data-fdkind="${k[0]}">${k[1]}</button>`).join('')}</div>`;
+  let h=`<h2>Final drills</h2>${seg}<div class="stats"><div class="stat"><b>${st.full}/${st.n}</b><span>perfect</span></div><div class="stat"><b>${D.streak}</b><span>streak</span></div></div>
+  <div class="card"><span class="tag">${p.name}</span>${p.text}
+  ${p.fields.map(f=>`<div class="field"><label>${f[1]}${f[2]?`<span class="hint">${f[2]}</span>`:''}</label><input id="fd_${f[0]}" inputmode="text" autocomplete="off" autocapitalize="off" placeholder="0.00" ${D.checked?'disabled':''}></div>`).join('')}
+  ${p.sel?`<div class="field"><label>${p.sel[1]}</label><select id="fd_sel" ${D.checked?'disabled':''}><option value="">Pick</option>${p.sel[2].map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select></div>`:''}`;
+  if(!D.checked) h+=`<button class="btn primary block" data-fdcheck="1">Check</button><button class="btn block" data-fdskip="1">Show solution</button>`;
+  else h+=`<div class="fb ${D.res.perfect?'ok':'bad'}"><b class="h">${D.res.perfect?'Perfect':D.res.right+' of '+D.res.n+' right'}</b>${p.explain}</div><button class="btn primary block" data-fdnext="1">Next problem</button>`;
+  return h+`</div><p class="muted" style="font-size:13px">Fresh numbers every time, exam-style factors printed. Round like the exam: two decimals is plenty.</p>`;
+}
+function fdCheck(skip){
+  const D=S.fd, p=D.p;
+  const keep={}; document.querySelectorAll('.field input,.field select').forEach(i=>keep[i.id]=i.value);
+  const okf=f=>{const v=num('fd_'+f[0]); return !isNaN(v)&&Math.abs(v-f[3])<=f[4];};
+  let right=p.fields.filter(okf).length, n=p.fields.length;
+  if(p.sel){ n++; if(keep.fd_sel===p.sel[3]) right++; }
+  const perfect=right===n;
+  if(!skip){ const s=store.get(); s.fd=s.fd||{}; const e=s.fd[D.kind]||{n:0,full:0}; e.n++; if(perfect) e.full++; s.fd[D.kind]=e; store.set(s); D.streak=perfect?D.streak+1:0; }
+  D.checked=true; D.res={right,n,perfect};
+  render(); Object.keys(keep).forEach(k=>{const i=document.getElementById(k); if(i) i.value=keep[k];});
+  if(!skip){ p.fields.forEach(f=>{document.getElementById('fd_'+f[0]).className=okf(f)?'ok':'bad';}); if(p.sel){ const d=document.getElementById('fd_sel'); d.className=d.value===p.sel[3]?'ok':'bad'; } }
+}
+function renderFExam(){
+  return `<h2>The final</h2>
+  <div class="card"><div class="row" style="gap:6px">${[['Q1 six shorts','60',60],['Q2 M&amp;A','20',20],['Q3 Debt vs equity','20+4',20],['Q4 Converts','20',20]].map(x=>`<div style="flex:${x[2]};background:var(--brand);color:var(--brand-ink);border-radius:10px;padding:10px 8px;min-width:0"><b style="display:block;font-size:13.5px;line-height:1.2">${x[0]}</b><span style="font-size:12px">${x[1]} pts</span></div>`).join('')}</div>
+  <p class="muted" style="font-size:13px;margin-bottom:0">120 points, 3 hours (about 1.5 min a point). Q1 shorts: WACC/APV, lease, payout, hedging, governance, divestiture. Closed book, four-function calculator, one double-sided cheat sheet.</p></div>
+  <div class="fb note"><b class="h">What Crane said in class</b>Cumulative but weighted to post-midterm, especially capital structure. M&amp;A is major: cash vs stock splits and why firms merge. Real options and conceptual shorts are reduced.</div>
+  <h3>Practice final, worked</h3><p class="muted" style="margin-top:-4px;font-size:13.5px">Do it on paper first. These are my worked answers using his slide methods; no official key was posted.</p>
+  ${PF.map(q=>`<details><summary>${q[0]} · ${q[1]}</summary><div class="body">${q[2]?`<p class="muted">${q[2]}</p>`:''}${q[3]}</div></details>`).join('')}`;
+}
+
 /* ============ main render ============ */
 function render(){
   renderNav();
@@ -817,7 +1041,10 @@ function render(){
   if(S.tab==='learn') h=`<h2>Learn</h2><p class="muted" style="margin-top:-6px">The whole course, boiled down. Open a section, read it, then go quiz.</p>`+LEARN.map((x,i)=>`<details ${i===0?'open':''}><summary>${x[0]}</summary><div class="body">${x[1]}</div></details>`).join('');
   else if(S.tab==='tf') h=renderTF();
   else if(S.tab==='opt') h=renderOpt();
-  else if(S.tab==='cards') h=renderCards();
+  else if(S.tab==='cards'||S.tab==='fcards') h=renderCards();
+  else if(S.tab==='fexam') h=renderFExam();
+  else if(S.tab==='fdrill') h=renderFDrill();
+  else if(S.tab==='fsheet') h=`<h2>Final formula sheet</h2><p class="muted noprint" style="margin-top:-6px">Post-midterm formulas for your double-sided sheet. The midterm sheet (DCF, real options) is under Midterm mode.</p><div class="sheet card">${FSHEET}</div><button class="btn noprint" onclick="window.print()">Print this</button>`;
   else if(S.tab==='lab') h=renderLab();
   else if(S.tab==='sheet') h=`<h2>Formula sheet</h2><p class="muted noprint" style="margin-top:-6px">Everything on one scroll. You get a double-sided sheet: write the important ones by hand (writing it is half the studying).</p><div class="sheet card">${SHEET}</div><button class="btn noprint" onclick="window.print()">Print this</button>`;
   a.innerHTML=h;
@@ -836,10 +1063,10 @@ document.addEventListener('click',e=>{
   if(el=g('data-optans')){ const o=S.opt; if(o.ans!==null) return; o.ans=el.dataset.optans; const it=OPTS[o.queue[o.i]]; if(o.ans===it[1]) o.right++; else o.wrong++; render(); return; }
   if(el=g('data-optnext')){ S.opt.i++; S.opt.ans=null; render(); return; }
   if(el=g('data-optreset')){ S.opt.queue=null; render(); return; }
-  if(el=g('data-flip')){ S.cards.flip=!S.cards.flip; render(); return; }
-  if(el=g('data-cardgot')){ const c=S.cards; c.got++; c.i++; c.flip=false; render(); return; }
-  if(el=g('data-cardagain')){ const c=S.cards; c.queue.push(c.queue[c.i]); c.i++; c.flip=false; render(); return; }
-  if(el=g('data-cardsreset')){ S.cards.queue=null; render(); return; }
+  if(el=g('data-flip')){ const c=deck().c; c.flip=!c.flip; render(); return; }
+  if(el=g('data-cardgot')){ const c=deck().c; c.got++; c.i++; c.flip=false; render(); return; }
+  if(el=g('data-cardagain')){ const c=deck().c; c.queue.push(c.queue[c.i]); c.i++; c.flip=false; render(); return; }
+  if(el=g('data-cardsreset')){ deck().c.queue=null; render(); return; }
   if(el=g('data-labsrc')){ S.lab.src=el.dataset.labsrc; labNew(); return; }
   if(el=g('data-labpart')){ S.lab.part=el.dataset.labpart; S.lab.shown=false; render(); return; }
   if(el=g('data-labnew')){ labNew(); return; }
@@ -848,6 +1075,10 @@ document.addEventListener('click',e=>{
   if(el=g('data-drillanext')){ drillANew(); return; }
   if(el=g('data-drillcheck')){ drillCheck(); return; }
   if(el=g('data-drillnext')){ drillNew(); return; }
+  if(el=g('data-fdkind')){ fdNew(el.dataset.fdkind); render(); return; }
+  if(el=g('data-fdcheck')){ fdCheck(false); return; }
+  if(el=g('data-fdskip')){ fdCheck(true); return; }
+  if(el=g('data-fdnext')){ fdNew(); render(); window.scrollTo(0,0); return; }
   if(el=g('data-labcheck')){ labCheck(el.dataset.labcheck); return; }
 });
 document.addEventListener('keydown',e=>{
@@ -858,13 +1089,23 @@ document.addEventListener('keydown',e=>{
     else if(k===' '||k==='enter'||k==='n'){ e.preventDefault(); tfNext(); }
   }
 });
+function setMode(m,quiet){
+  S.mode=m; $('#mode').textContent=m==='final'?'Midterm':'Final';
+  $('#sub').textContent=m==='final'?'Crane · Final · 120 pts':'Crane · Midterm · 68 pts';
+  if(!tabsNow().some(t=>t[0]===S.tab)) S.tab=tabsNow()[0][0];
+  try{ const s=store.get(); s.mode=m; s.tab=S.tab; store.set(s);}catch(e){}
+  if(!quiet){ render(); window.scrollTo(0,0); }
+}
+$('#mode').addEventListener('click',()=>setMode(S.mode==='final'?'midterm':'final'));
 $('#theme').addEventListener('click',()=>{
   const r=document.documentElement; const dark=getComputedStyle(r).getPropertyValue('--bg').trim()==='#0a1424';
   r.dataset.theme=dark?'light':'dark'; try{ const s=store.get(); s.theme=r.dataset.theme; store.set(s);}catch(e){}
 });
 (function init(){
   const s=store.get(); if(s.theme) document.documentElement.dataset.theme=s.theme;
-  if(s.tab && TABS.some(t=>t[0]===s.tab)) S.tab=s.tab;
+  if(s.mode) S.mode=s.mode;
+  if(s.tab && tabsNow().some(t=>t[0]===s.tab)) S.tab=s.tab; else S.tab=tabsNow()[0][0];
+  setMode(S.mode,true);
   render();
 })();
 </script>
